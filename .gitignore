@@ -1,0 +1,5 @@
+data/*.json
+leads*.json
+dist/
+node_modules/
+.astro/

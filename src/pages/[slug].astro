@@ -1,0 +1,76 @@
+---
+import { readFileSync } from 'node:fs';
+export function getStaticPaths() {
+  const leads = JSON.parse(readFileSync(process.env.LEADS_JSON!, 'utf8'));
+  const seen = new Map<string, number>();
+  return leads.map((l: any) => {
+    const base = String(l.name).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'negocio';
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    const slug = n === 1 ? base : `${base}-${n}`;
+    const { name, category, address, rating, reviews } = l; // sin phone/whatsapp/mapsUrl
+    return { params: { slug }, props: { b: { name, category, address, rating, reviews } } };
+  });
+}
+const { b } = Astro.props;
+const { slug } = Astro.params;
+const site = (process.env.SITE_URL || 'https://example.com').replace(/\/$/, '');
+const canonical = `${site}/${slug}`;
+const cat = b.category || 'Negocio local';
+const title = `${b.name} | ${cat} en Cusco`;
+const desc = `${b.name}: ${cat} en Cusco. Demo de sitio web preparada por ADNlabs.`;
+const robots = process.env.INDEX === '1' ? 'index,follow' : 'noindex,nofollow';
+const ld = {
+  '@context': 'https://schema.org', '@type': 'LocalBusiness', name: b.name,
+  address: { '@type': 'PostalAddress', streetAddress: b.address || undefined, addressLocality: 'Cusco' },
+};
+const hasRating = Number(b.rating) > 0;
+---
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={desc} />
+  <meta name="robots" content={robots} />
+  <link rel="canonical" href={canonical} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={desc} />
+  <script type="application/ld+json" set:html={JSON.stringify(ld)} />
+</head>
+<body>
+  <div class="banner">Demo gratuita preparada para {b.name} · Sitio de muestra, no oficial</div>
+  <header class="hero">
+    <h1>{b.name}</h1>
+    <p>{cat}</p>
+    {hasRating && <p class="rating">★ {b.rating} ({b.reviews} reseñas)</p>}
+    <a class="btn" href="#contacto">Escríbenos</a>
+  </header>
+  <main>
+    <section class="cards">
+      <article><h2>Atención</h2><p>Atención cercana y personalizada para cada cliente.</p></article>
+      <article><h2>Ubicación</h2><p>{b.address || 'Cusco, Perú'}</p></article>
+      <article><h2>Confianza</h2><p>{hasRating ? `Valorado con ${b.rating} estrellas por sus clientes.` : 'Un negocio local comprometido con la calidad.'}</p></article>
+    </section>
+    <section id="contacto" class="contact">
+      <h2>Contacto</h2>
+      <p>Solicita tu sitio web: responde a este mensaje</p>
+    </section>
+  </main>
+  <footer>Demo creada por ADNlabs</footer>
+</body>
+</html>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;color:#1f2937;background:#f8fafc}
+  .banner{background:#111827;color:#fff;text-align:center;padding:.6rem 1rem;font-size:.9rem}
+  .hero{text-align:center;padding:4rem 1rem;background:linear-gradient(135deg,#0f766e,#115e59);color:#fff}
+  .hero h1{margin:0 0 .5rem;font-size:clamp(2rem,6vw,3.5rem)}
+  .rating{font-weight:600}
+  .btn{display:inline-block;margin-top:1rem;padding:.8rem 1.6rem;background:#fff;color:#0f766e;border-radius:999px;text-decoration:none;font-weight:700}
+  .cards{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));max-width:960px;margin:2rem auto;padding:0 1rem}
+  .cards article{background:#fff;padding:1.5rem;border-radius:12px;box-shadow:0 1px 4px #0001}
+  .contact{text-align:center;padding:2rem 1rem}
+  footer{text-align:center;padding:1.5rem;color:#6b7280;font-size:.9rem}
+</style>
